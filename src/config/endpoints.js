@@ -22,6 +22,7 @@ export const endpoints = {
     activate: "/api/v1/devices/activate/",
     // Optional vehicle details for the caller's own active binding (POST).
     vehicle: (deviceCode) => `/api/v1/devices/${encodeURIComponent(deviceCode)}/vehicle/`,
+    directions: (deviceCode) => `/api/v1/devices/${encodeURIComponent(deviceCode)}/directions/`,
   },
   commands: {
     create: "/api/v1/commands/",

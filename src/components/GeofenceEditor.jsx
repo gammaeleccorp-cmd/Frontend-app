@@ -15,7 +15,7 @@ function RecenterMap({ center, editing }) {
   return null;
 }
 
-function GeofenceLayers({ fence, editing, busy, points, onPoint, lastPoint }) {
+function GeofenceLayers({ fence, editing, busy, points, onPoint, lastPoint, keepViewport }) {
   const existing = fence?.value;
   useMapEvents({
     click(event) {
@@ -31,7 +31,7 @@ function GeofenceLayers({ fence, editing, busy, points, onPoint, lastPoint }) {
     && Number.isFinite(existing.radius_m) && !oldBoundary?.length;
   const polygonIssue = polygonError(points, REQUIRED_POINTS);
   return <>
-    <RecenterMap center={lastPoint} editing={editing} />
+    <RecenterMap center={lastPoint} editing={editing || keepViewport} />
     {hasCircle && <Circle center={[existing.latitude, existing.longitude]} radius={existing.radius_m} pathOptions={{ color: "#8b8e95" }} />}
     {showExisting && <Polygon positions={oldBoundary} pathOptions={{ color: "#8b8e95", interactive: false }} />}
     {editing && (points.length === REQUIRED_POINTS
@@ -44,7 +44,7 @@ function GeofenceLayers({ fence, editing, busy, points, onPoint, lastPoint }) {
   </>;
 }
 
-export default function GeofenceEditor({ fence, deviceCode, lastPoint, mapVersion = 0, tilesFailed = false, onTileError, onTileLoad, onRetryMap, children }) {
+export default function GeofenceEditor({ fence, deviceCode, lastPoint, mapVersion = 0, tilesFailed = false, onTileError, onTileLoad, onRetryMap, selectingOrigin = false, keepViewport = false, children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [points, setPoints] = useState([]);
   const [savedPoints, setSavedPoints] = useState("[]");
@@ -99,20 +99,20 @@ export default function GeofenceEditor({ fence, deviceCode, lastPoint, mapVersio
         <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           eventHandlers={{ tileerror: onTileError, tileload: onTileLoad }} />
         {children}
-        {fence && <GeofenceLayers fence={fence} editing={menuOpen} busy={busy} points={points}
-          lastPoint={center} onPoint={point => { setPoints(value => value.length < REQUIRED_POINTS ? [...value, point] : value); setNotice(""); }} />}
+        {fence && <GeofenceLayers fence={fence} editing={menuOpen && !selectingOrigin} busy={busy || selectingOrigin} points={points}
+          lastPoint={center} keepViewport={keepViewport} onPoint={point => { setPoints(value => value.length < REQUIRED_POINTS ? [...value, point] : value); setNotice(""); }} />}
       </MapContainer>
       {fence && <>
-        {menuOpen && <div className="geo-summary" role="status">{points.length.toLocaleString("fa-IR")} از ۶ نقطه</div>}
+        {menuOpen && !selectingOrigin && <div className="geo-summary" role="status">{points.length.toLocaleString("fa-IR")} از ۶ نقطه</div>}
         <div className="geo-floating" onClick={event => event.stopPropagation()}>
-          {menuOpen && <div className="geo-speed-actions" id="geo-actions">
+          {menuOpen && !selectingOrigin && <div className="geo-speed-actions" id="geo-actions">
             {actions.map(({ name, Icon, disabled, action, primary }) =>
               <button key={name} type="button" className={`geo-action ${primary ? "is-primary" : ""}`}
                 disabled={disabled} aria-label={name} title={name} onClick={action}>
                 <Icon size={19} aria-hidden="true" />
               </button>)}
           </div>}
-          <button type="button" className="geo-fab" aria-expanded={menuOpen} aria-controls="geo-actions"
+          <button type="button" className="geo-fab" disabled={selectingOrigin} aria-expanded={menuOpen} aria-controls="geo-actions"
             aria-label="ابزارهای GEO" onClick={() => setMenuOpen(open => !open)}>GEO</button>
         </div>
       </>}
@@ -121,7 +121,7 @@ export default function GeofenceEditor({ fence, deviceCode, lastPoint, mapVersio
       </div>}
     </div>
     {fence && <>
-      {menuOpen && <p className="geo-instruction">شش نقطه را به‌ترتیب روی همین نقشهٔ موقعیت انتخاب کنید.</p>}
+      {menuOpen && !selectingOrigin && <p className="geo-instruction">شش نقطه را به‌ترتیب روی همین نقشهٔ موقعیت انتخاب کنید.</p>}
       {menuOpen && points.length === REQUIRED_POINTS && invalid && <p className="form-error" role="alert">{invalid}</p>}
       {menuOpen && explicitlyUnsupported && <p role="status" className="form-error">سرور ذخیرهٔ محدودهٔ چندضلعی را پشتیبانی نمی‌کند.</p>}
       {fence.error && <p role="alert" className="form-error">{fence.error}</p>}

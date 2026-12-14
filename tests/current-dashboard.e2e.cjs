@@ -47,6 +47,14 @@ const assert = require("node:assert/strict");
         { id: 1, latitude: 35.70857123, longitude: 51.37728456, recorded_at: "2026-11-16T08:00:00Z", speed: 12 },
         { id: 2, latitude: 36.12345678, longitude: 52.87654321, recorded_at: "2026-11-16T09:30:00Z", speed: 24 }
       ];
+      else if (path === "/api/v1/devices/NG-0001/directions/") {
+        assert.equal(method, 'POST');
+        assert.deepEqual(request.postDataJSON(), { origin: [35.74, 51.42] });
+        assert.equal(request.headers().authorization, 'Bearer isolated-test-token');
+        data = { coordinates: [[35.74, 51.42], [36, 52], [36.12345678, 52.87654321]],
+          origin: [35.74, 51.42], destination: [36.12345678, 52.87654321],
+          distance_m: 15000, duration_s: 1200, destination_recorded_at: '2026-11-16T09:30:00Z' };
+      }
       else if (path === "/api/v1/devices/NG-0001/geofence/") {
         if (method === "GET") data = geofence;
         else if (method === "PUT") {
@@ -372,12 +380,12 @@ const assert = require("node:assert/strict");
       const img = document.querySelector('img[src="/icons/neshan-logo.webp"]');
       return img?.complete && img.naturalWidth > 0;
     });
-    assert.equal(await neshanButton.innerText(), 'مسیریابی');
+    assert.equal(await neshanButton.innerText(), 'مسیر تا خودرو');
     await neshanButton.click();
-    await page.waitForURL(url=>url.hostname==='nshn.ir' && url.searchParams.get('vehicle')==='d');
-    const destination=new URL(page.url());
-    assert.equal(destination.searchParams.get('origin'),'35.74,51.42');
-    assert.equal(destination.searchParams.get('destination'),'36.12345678,52.87654321');
+    await page.getByText('مسیر پیشنهادی تا خودرو', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/routes');
+    assert.equal(await page.locator('.vehicle-directions-line').count(), 1);
+    assert.match(await page.locator('.directions-summary').innerText(), /۱۵ کیلومتر/);
     assert.deepEqual(unexpected, [], "Unexpected API requests");
     assert.deepEqual(pageErrors, [], "Browser errors");
 
