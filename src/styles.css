@@ -974,3 +974,13 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   width: 100%;
   margin-top: 20px;
 }
+
+.vehicle-directions { margin-top: 16px; }
+.directions-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.directions-actions button { min-height: 44px; }
+.directions-actions img { object-fit: contain; border-radius: 6px; flex-shrink: 0; }
+.directions-summary { margin-top: 12px; padding: 14px; border: 1px solid #3ddc84; border-radius: 14px; }
+.directions-summary dl { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
+.directions-summary dt { font-size: 13px; color: var(--muted); }
+.directions-summary dd { margin: 4px 0 0; font-weight: 700; }
+.geo-fab:disabled { opacity: .5; }
