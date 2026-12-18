@@ -974,3 +974,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   width: 100%;
   margin-top: 20px;
 }
+
+
+.vendor-shell { max-width: 1100px; margin: auto; padding: 24px 12px; }
+.vendor-table-wrap { overflow-x: auto; margin: 20px 0; }
+.vendor-table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.vendor-table th, .vendor-table td { text-align: start; padding: 12px; border-bottom: 1px solid #5555; }
+.vendor-search { margin-block: 20px; }
+.vendor-shell li { overflow-wrap: anywhere; margin-block: 12px; }
