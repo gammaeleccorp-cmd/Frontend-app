@@ -17,6 +17,7 @@ async function run(file) {
   if (!ready) throw new Error('Preview did not become ready');
   const suites = [
     'tests/mobile-flow.cjs',
+    'tests/vendor-panel.e2e.cjs',
     'tests/otp-timeout.e2e.cjs',
     'tests/otp-login-resend.e2e.cjs',
     'tests/current-dashboard.e2e.cjs',
@@ -43,3 +44,4 @@ async function run(file) {
     throw new Error(`E2E failures: ${failures.join(', ')}`);
   }
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => server.kill());
+
