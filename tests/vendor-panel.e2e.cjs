@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    const errors = [], requests = [];
+    const errors = [], requests = [], rememberChoices = [];
     let loggedIn = false, management = false, full = true;
     let sessions = [{ id: 'one', label: 'Firefox', current: false }, { id: 'two', label: 'Chrome', current: false }, { id: 'three', label: 'Safari', current: false }];
     page.on('pageerror', err => errors.push(err.message));
@@ -14,11 +14,13 @@ const assert = require('node:assert/strict');
       requests.push(path);
       assert(path.startsWith('/api/v1/vendor/'), 'Vendor flow must not call customer APIs or OTP');
       let status = 200, body = {};
-      if (path.endsWith('/manage/login/')) { management = true; body = { management_only: true }; }
+      if (path.endsWith('/manage/login/')) { assert.equal('remember_me' in request.postDataJSON(), false); management = true; body = { management_only: true }; }
       else if (path.endsWith('/manage/logout/')) { management = false; status = 204; }
       else if (path.endsWith('/login/')) {
         const credentials = request.postDataJSON();
         assert.equal(credentials.code, 'ABBASI');
+        assert.equal(typeof credentials.remember_me, 'boolean');
+        rememberChoices.push(credentials.remember_me);
         if (credentials.password === 'wrong-password') { status = 401; body = { detail: 'کد یا رمز عبور نادرست است.' }; }
         else if (full) { status = 409; body = { code: 'SESSION_LIMIT', detail: 'سه جایگاه ورود پر است. از مدیریت نشست‌ها یکی را لغو کنید.' }; }
         else loggedIn = true;
@@ -39,6 +41,7 @@ const assert = require('node:assert/strict');
     await page.goto((process.env.E2E_BASE || 'http://127.0.0.1:5178') + '/login');
     await page.getByRole('link', { name: 'ورود نمایندگان', exact: true }).click();
     await page.locator('#vendor-code').waitFor();
+    assert.equal(await page.getByRole('checkbox', { name: 'من را به خاطر بسپار' }).isChecked(), false);
     assert.equal(await page.getByRole('button', { name: 'خروج از دستگاه‌های دیگر', exact: true }).count(), 0);
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
@@ -56,12 +59,14 @@ const assert = require('node:assert/strict');
     await page.locator('#vendor-password').fill('password-for-test');
     await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
     await page.getByRole('alert').filter({ hasText: 'سه مرورگر' }).waitFor();
+    await page.getByRole('checkbox', { name: 'من را به خاطر بسپار' }).check();
     await page.getByRole('button', { name: 'خروج از دستگاه‌های دیگر' }).click();
     await page.getByRole('heading', { name: 'دستگاه‌های واردشده' }).waitFor();
     assert.equal(await page.locator('table').count(), 0);
     assert(!requests.some(path => path.endsWith('/devices/')));
     await page.getByRole('button', { name: 'خروج از دستگاه', exact: true }).first().click();
     await page.getByRole('button', { name: 'بازگشت به ورود' }).click();
+    assert.equal(await page.getByRole('checkbox', { name: 'من را به خاطر بسپار' }).isChecked(), true);
     await page.locator('#vendor-password').fill('password-for-test');
     await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
     await page.getByRole('cell', { name: 'فعال نشده', exact: true }).waitFor();
@@ -80,6 +85,11 @@ const assert = require('node:assert/strict');
     await page.getByRole('button', { name: 'خروج', exact: true }).click();
     await page.locator('#vendor-password').waitFor();
     assert.equal(await page.locator('table').count(), 0);
+    assert.equal(await page.getByRole('checkbox', { name: 'من را به خاطر بسپار' }).isChecked(), false);
+    await page.locator('#vendor-password').fill('password-for-test');
+    await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
+    await page.getByRole('cell', { name: 'فعال نشده', exact: true }).waitFor();
+    assert.deepEqual(rememberChoices, [false, false, true, false]);
     assert.deepEqual(errors, []);
     console.log('Vendor login, fourth-slot recovery, isolation, search, RTL mobile table and logout passed');
   } finally { await browser.close(); }
