@@ -982,3 +982,14 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .vendor-table th, .vendor-table td { text-align: start; padding: 12px; border-bottom: 1px solid #5555; }
 .vendor-search { margin-block: 20px; }
 .vendor-shell li { overflow-wrap: anywhere; margin-block: 12px; }
+
+.vendor-auth .form-error { margin-top: 18px; }
+.vendor-auth .auth-switch { text-decoration: none; }
+.vendor-session-list { list-style: none; padding: 0; margin: 20px 0; text-align: start; }
+.vendor-session-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.vendor-session-list li > div { display: grid; gap: 4px; min-width: 0; }
+.vendor-session-list strong { font-size: 14px; }
+.vendor-session-list button { flex-shrink: 0; font-size: 12px; }
+.vendor-sessions { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 18px; }
+.vendor-sessions summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+.vendor-sessions summary + p { margin-top: 12px; }

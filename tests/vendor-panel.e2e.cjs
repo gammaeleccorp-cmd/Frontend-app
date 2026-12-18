@@ -17,8 +17,10 @@ const assert = require('node:assert/strict');
       if (path.endsWith('/manage/login/')) { management = true; body = { management_only: true }; }
       else if (path.endsWith('/manage/logout/')) { management = false; status = 204; }
       else if (path.endsWith('/login/')) {
-        assert.deepEqual(request.postDataJSON(), { code: 'ABBASI', password: 'password-for-test' });
-        if (full) { status = 409; body = { code: 'SESSION_LIMIT', detail: 'سه جایگاه ورود پر است. از مدیریت نشست‌ها یکی را لغو کنید.' }; }
+        const credentials = request.postDataJSON();
+        assert.equal(credentials.code, 'ABBASI');
+        if (credentials.password === 'wrong-password') { status = 401; body = { detail: 'کد یا رمز عبور نادرست است.' }; }
+        else if (full) { status = 409; body = { code: 'SESSION_LIMIT', detail: 'سه جایگاه ورود پر است. از مدیریت نشست‌ها یکی را لغو کنید.' }; }
         else loggedIn = true;
       } else if (path.endsWith('/logout/')) { loggedIn = false; status = 204; }
       else if (request.method() === 'DELETE') {
@@ -36,19 +38,37 @@ const assert = require('node:assert/strict');
     });
     await page.goto((process.env.E2E_BASE || 'http://127.0.0.1:5178') + '/login');
     await page.getByRole('link', { name: 'ورود نمایندگان', exact: true }).click();
+    await page.locator('#vendor-code').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'خروج از دستگاه‌های دیگر', exact: true }).count(), 0);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const card = await page.locator('.auth-card').boundingBox();
+      assert(card && card.width <= 420 && Math.abs(card.x + card.width / 2 - width / 2) < 2);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.equal(await page.locator('.vendor-table').count(), 0);
+      if (process.env.VENDOR_PREVIEW_DIR) await page.screenshot({path: `${process.env.VENDOR_PREVIEW_DIR}/vendor-login-${width}.png`, fullPage: true});
+    }
     await page.locator('#vendor-code').fill('ABBASI');
+    await page.locator('#vendor-password').fill('wrong-password');
+    await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'کد یا رمز عبور نادرست' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'خروج از دستگاه‌های دیگر', exact: true }).count(), 0);
     await page.locator('#vendor-password').fill('password-for-test');
     await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: 'سه جایگاه' }).waitFor();
-    await page.getByRole('button', { name: 'مدیریت نشست‌ها و آزادکردن جایگاه' }).click();
-    await page.getByRole('heading', { name: 'نشست‌های ثبت‌شده' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'سه مرورگر' }).waitFor();
+    await page.getByRole('button', { name: 'خروج از دستگاه‌های دیگر' }).click();
+    await page.getByRole('heading', { name: 'دستگاه‌های واردشده' }).waitFor();
     assert.equal(await page.locator('table').count(), 0);
     assert(!requests.some(path => path.endsWith('/devices/')));
-    await page.getByRole('button', { name: 'لغو نشست', exact: true }).first().click();
+    await page.getByRole('button', { name: 'خروج از دستگاه', exact: true }).first().click();
     await page.getByRole('button', { name: 'بازگشت به ورود' }).click();
     await page.locator('#vendor-password').fill('password-for-test');
     await page.getByRole('button', { name: 'ورود نمایندگان', exact: true }).click();
     await page.getByRole('cell', { name: 'فعال نشده', exact: true }).waitFor();
+    assert.equal(await page.locator('.vendor-sessions').getAttribute('open'), null);
+    await page.locator('.vendor-sessions summary').click();
+    await page.getByRole('button', { name: 'خروج از دستگاه', exact: true }).first().waitFor();
+    await page.locator('.vendor-sessions summary').click();
     await page.locator('#vendor-search').fill('مشتری');
     await page.getByRole('button', { name: 'جست‌وجو', exact: true }).click();
     await page.getByRole('cell', { name: 'مشتری آزمایشی' }).waitFor();
