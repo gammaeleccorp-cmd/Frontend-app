@@ -17,6 +17,7 @@ export default function VendorPage() {
   const [mode, setMode] = useState('checking');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [canRecover, setCanRecover] = useState(false);
@@ -60,7 +61,7 @@ export default function VendorPage() {
   };
 
   const login = (management) => action(async () => {
-    await vendorRequest(management ? 'manage/login/' : 'login/', { method: 'POST', body: { code, password } });
+    await vendorRequest(management ? 'manage/login/' : 'login/', { method: 'POST', body: { code, password, ...(management ? {} : { remember_me: rememberMe }) } });
     setPassword('');
     const value = await vendorRequest(management ? 'manage/sessions/' : 'sessions/');
     setSessions(value.results); setPage(1); setQuery(''); setSearch(''); setCanRecover(false); setMode(management ? 'manage' : 'panel');
@@ -69,13 +70,13 @@ export default function VendorPage() {
   const revoke = (id) => action(async () => {
     await vendorRequest(`${mode === 'manage' ? 'manage/' : ''}sessions/${id}/`, { method: 'DELETE' });
     const current = sessions.find(item => item.id === id)?.current;
-    if (current) { setData(null); setSessions([]); setMode('login'); return; }
+    if (current) { setData(null); setSessions([]); setRememberMe(false); setMode('login'); return; }
     setSessions((rows) => rows.filter(item => item.id !== id));
   });
 
   const logout = () => action(async () => {
     await vendorRequest('logout/', { method: 'POST' });
-    setData(null); setSessions([]); setMode('login');
+    setData(null); setSessions([]); setRememberMe(false); setMode('login');
   });
 
   if (mode === 'checking') return <main className="shell center auth-shell" dir="rtl"><p role="status">در حال بررسی ورود…</p></main>;
@@ -93,6 +94,7 @@ export default function VendorPage() {
     {mode === 'login' ? <form onSubmit={event => { event.preventDefault(); login(false); }}>
       <label htmlFor="vendor-code">کد نمایندگی</label><input id="vendor-code" autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" value={code} maxLength={40} onChange={event => { setCode(event.target.value); setCanRecover(false); setError(''); }} required disabled={busy} />
       <label htmlFor="vendor-password">رمز عبور</label><input id="vendor-password" type="password" autoComplete="current-password" dir="ltr" value={password} maxLength={1024} onChange={event => setPassword(event.target.value)} required disabled={busy} />
+      <label className="check-row" htmlFor="vendor-remember"><input id="vendor-remember" type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} disabled={busy} /><span>من را به خاطر بسپار</span></label>
       <button className="primary-btn full-btn" disabled={busy || !code.trim() || !password}>{busy ? 'در حال ورود…' : 'ورود نمایندگان'}</button>
       {canRecover && <button className="secondary-btn full-btn" type="button" disabled={busy || !code.trim() || !password} onClick={() => login(true)}>خروج از دستگاه‌های دیگر</button>}
       <Link className="link-btn auth-switch" to="/login">ورود مشتریان</Link>
