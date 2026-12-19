@@ -27,9 +27,9 @@ const assert = require('node:assert/strict');
         if (!device || body.pin !== device.pin || body.device_secret !== device.device_secret) { status = 401; value = { detail: 'شماره یا PIN معتبر نیست.' }; }
         else value = { access: 'pin-access', refresh: 'pin-refresh' };
       } else if (path.endsWith('/verify/')) {
-        assert.equal(body.reset_pin, true);
+        assert.equal(body.reset_pin, recovered ? undefined : true);
         assert.equal(body.code, '12345');
-        recovered = true; device = null;
+        if (body.reset_pin) { recovered = true; device = null; }
         value = { access: 'otp-access', refresh: 'otp-refresh' };
       } else if (path.endsWith('/request/')) { status = 201; value = { detail: 'OTP sent' }; }
       else if (path.endsWith('/logout/')) { status = 200; value = { detail: 'Logged out' }; }
@@ -109,7 +109,27 @@ const assert = require('node:assert/strict');
     await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
     await page.locator('#pin-mobile').fill('09120000000'); await page.locator('#login-pin').fill('0123');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: 'یک‌بار با پیامک' }).waitFor();
+    await page.getByRole('button', { name: 'دریافت کد فعال‌سازی' }).click();
+    await page.waitForURL('**/otp');
+    const codes = page.locator('.otp');
+    if (await codes.count()) {
+      const count = await codes.count();
+      if (count === 1) await codes.fill('12345');
+      else for (let i=0;i<5;i++) await codes.nth(i).fill('12345'[i]);
+    } else await page.locator('input[autocomplete="one-time-code"]').fill('12345');
+    await page.getByRole('button', { name: 'ورود به داشبورد', exact: true }).click();
+    await page.waitForURL('**/profile');
+    await page.locator('#new-pin').fill('4321');
+    await page.locator('#confirm-pin').fill('4321');
+    await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
+    assert.equal(device.pin, '4321');
+    await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
+    await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
+    await page.locator('#pin-mobile').fill('09120000000');
+    await page.locator('#login-pin').fill('4321');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await page.waitForURL('**/home');
     console.log('PIN separate number/PIN page, server login after logout, change, reload, OTP recovery, new device guidance and responsive layout passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

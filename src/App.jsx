@@ -1,4 +1,5 @@
-import { forgetPinDevice, loginWithDevicePin } from "./api/pinApi";
+import { hasPin } from './services/pinVault.mjs';
+import { forgetPinDevice, loginWithDevicePin, rememberedPinDevice } from "./api/pinApi";
 import PinLoginPage from "./pages/PinLoginPage";
 import PinGate from "./components/PinGate";
 import VendorPage from "./pages/VendorPage";
@@ -121,18 +122,24 @@ function PinLoginRoute() {
   const [pin, setPinValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [setup, setSetup] = useState(false);
   const pending = useRef(false);
   const submit = async (event) => {
     event.preventDefault();
     if (pending.current) return;
-    if (!/^09\d{9}$/.test(mobile) || (!recovery && !/^\d{4}$/.test(pin))) return;
+    if (!/^09\d{9}$/.test(mobile) || (!recovery && !setup && !/^\d{4}$/.test(pin))) return;
     pending.current = true; setBusy(true); setError("");
     try {
-      if (recovery) {
+      if (!recovery && !setup && !rememberedPinDevice(mobile) && !hasPin()) {
+        setPinValue("");
+        setSetup(true);
+        return;
+      }
+      if (recovery || setup) {
         repo.logout();
         const result = await repo.requestLoginOtp(mobile);
         if (result?.registration_required) throw new Error("برای این شماره ابتدا ثبت‌نام کنید.");
-        navigate("/otp", { state: { flow: "login", mobile, resetPin: true, deliveryNotice: otpDeliveryNotice(result) } });
+        navigate("/otp", { state: { flow: "login", mobile, resetPin: recovery, setupPin: setup, deliveryNotice: otpDeliveryNotice(result) } });
       } else {
         await loginWithDevicePin(mobile, pin);
         navigate("/home", { replace: true });
@@ -140,7 +147,7 @@ function PinLoginRoute() {
     } catch (err) { setError(err?.message || "ورود ناموفق بود. دوباره تلاش کنید."); }
     finally { pending.current = false; setBusy(false); }
   };
-  return <PinLoginPage mobile={mobile} pin={pin} onMobileChange={(value) => setMobile(normalizeDigits(value).replace(/\D/g, "").slice(0, 11))} onPinChange={(value) => setPinValue(normalizeDigits(value).replace(/\D/g, "").slice(0, 4))} recovery={recovery} onSubmit={submit} onRecover={() => { setError(""); setPinValue(""); navigate("/login/pin", { state: { recovery: true, mobile } }); }} loading={busy} error={error} />;
+  return <PinLoginPage setup={setup} mobile={mobile} pin={pin} onMobileChange={(value) => { setSetup(false); setError(""); setMobile(normalizeDigits(value).replace(/\D/g, "").slice(0, 11)); }} onPinChange={(value) => setPinValue(normalizeDigits(value).replace(/\D/g, "").slice(0, 4))} recovery={recovery} onSubmit={submit} onRecover={() => { setSetup(false); setError(""); setPinValue(""); navigate("/login/pin", { state: { recovery: true, mobile } }); }} loading={busy} error={error} />;
 }
 
 function RegisterRoute() {
@@ -223,7 +230,7 @@ function OtpRoute() {
     if (requestLock.current) return;
     requestLock.current = true;
     setBusy(true); setError("");
-    try { await repo.verifyOtp({ mobile, code, flow, registration, rememberMe, resetPin: Boolean(location.state?.resetPin) }); if (location.state?.resetPin) forgetPinDevice(mobile); navigate(location.state?.resetPin ? "/profile" : "/home", { replace: true }); }
+    try { await repo.verifyOtp({ mobile, code, flow, registration, rememberMe, resetPin: Boolean(location.state?.resetPin) }); if (location.state?.resetPin) forgetPinDevice(mobile); navigate(location.state?.resetPin || location.state?.setupPin ? "/profile" : "/home", { replace: true, state: { setupPin: Boolean(location.state?.setupPin) } }); }
     catch (err) { setError(err?.message || "تأیید کد ناموفق بود."); }
     finally { requestLock.current = false; setBusy(false); }
   };
@@ -389,7 +396,7 @@ function ConnectionRoute() { const { product, data, setData, showToast } = useAp
 function OtaRoute() { const { product, data } = useApp(); const back = useBack(); if (product !== PRODUCTS.LUMINEN) return <Navigate to="/home" replace />; return <OtaPage vehicle={data.vehicle} onCheck={repo.checkOta} onBack={back} />; }
 function RoutesRoute() { const { product, data, now, setData, geofence } = useApp(); const back = useBack(); const [syncing, setSyncing] = useState(false); const [syncError, setSyncError] = useState(""); if (product !== PRODUCTS.NEGAHBAN) return <Navigate to="/home" replace />; const sync = async () => { setSyncing(true); setSyncError(""); try { setData(await repo.syncNegahban()); } catch (error) { setSyncError(error?.message || "به‌روزرسانی ناموفق بود."); } finally { setSyncing(false); } }; return <RoutesPage geofence={geofence} routePoints={data.routePoints} routeHistory={data.routeHistory} latestTelemetry={data.latestTelemetry} deviceCode={data.vehicle?.deviceCode} online={isTelemetryFresh({ recorded_at: data.routeHistory?.[0]?.recordedAt }, now)} historyError={syncError || data.historyError} onSync={sync} syncing={syncing} onBack={back} />; }
 function MpuRoute() { const { product, data } = useApp(); const back = useBack(); if (product !== PRODUCTS.NEGAHBAN) return <Navigate to="/home" replace />; return <MpuPage events={data.mpuEvents} onBack={back} />; }
-function ProfileRoute() { const navigate = useNavigate(); const location = useLocation(); const { data, product, setData, showToast, logout } = useApp(); const back = useBack(); const vehicleActions = useVehicleActions(); const update = async (changes) => { const raw = await repo.updateProfile(changes); setData((current) => ({ ...current, user: { ...current.user, firstName: raw?.first_name ?? changes.first_name, lastName: raw?.last_name ?? changes.last_name, birthDate: raw?.birth_date ?? changes.birth_date } })); showToast("پروفایل ذخیره شد."); }; return <ProfilePage onResetPin={() => navigate("/login/pin", { state: { recovery: true, mobile: data.user?.mobile || "" } })} hasRegisteredDevice={Boolean(data.vehicle?.deviceCode && data.vehicle.deviceCode !== "—")} showRegisteredDialog={Boolean(location.state?.deviceRegistered)} onRegisteredDialogShown={() => navigate("/profile", { replace: true, state: null })} vehicle={product === PRODUCTS.NEGAHBAN ? data.vehicle : undefined} onUpdateVehicle={vehicleActions.update} onRegisterVehicle={vehicleActions.register} onAddDevice={() => navigate("/add-device")} user={data.user} onUpdate={update} onTestBackend={repo.testBackendConnection} onBack={back} onLogout={logout} />; }
+function ProfileRoute() { const navigate = useNavigate(); const location = useLocation(); const { data, product, setData, showToast, logout } = useApp(); const back = useBack(); const vehicleActions = useVehicleActions(); const update = async (changes) => { const raw = await repo.updateProfile(changes); setData((current) => ({ ...current, user: { ...current.user, firstName: raw?.first_name ?? changes.first_name, lastName: raw?.last_name ?? changes.last_name, birthDate: raw?.birth_date ?? changes.birth_date } })); showToast("پروفایل ذخیره شد."); }; return <ProfilePage setupPin={location.state?.setupPin} onResetPin={() => navigate("/login/pin", { state: { recovery: true, mobile: data.user?.mobile || "" } })} hasRegisteredDevice={Boolean(data.vehicle?.deviceCode && data.vehicle.deviceCode !== "—")} showRegisteredDialog={Boolean(location.state?.deviceRegistered)} onRegisteredDialogShown={() => navigate("/profile", { replace: true, state: null })} vehicle={product === PRODUCTS.NEGAHBAN ? data.vehicle : undefined} onUpdateVehicle={vehicleActions.update} onRegisterVehicle={vehicleActions.register} onAddDevice={() => navigate("/add-device")} user={data.user} onUpdate={update} onTestBackend={repo.testBackendConnection} onBack={back} onLogout={logout} />; }
 
 void legacyOtpRoute;
 void legacyAppFrame;
