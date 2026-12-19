@@ -1,9 +1,11 @@
-import { configureDevicePin, rememberedPinDevice, removeDevicePin } from "../api/pinApi";
-import { useRef, useState } from 'react';
+import { configureDevicePin, devicePinStatus, rememberedPinDevice, removeDevicePin } from "../api/pinApi";
+import { useEffect, useRef, useState } from 'react';
 import { disablePin, hasPin, normalizePin, readSessionTokens, setPin, unlockPin } from '../services/pinVault.mjs';
 
-export default function PinSettings({ mobile }) {
-  const [enabled, setEnabled] = useState(() => hasPin() || Boolean(rememberedPinDevice(mobile)));
+export default function PinSettings({ mobile, onReset }) {
+  const [state, setState] = useState('checking');
+  const enabled = state === 'active';
+  const legacy = hasPin() && !rememberedPinDevice(mobile);
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [pin, setValue] = useState('');
@@ -12,6 +14,15 @@ export default function PinSettings({ mobile }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  useEffect(() => {
+    let disposed = false;
+    if (!readSessionTokens().access || !mobile || !rememberedPinDevice(mobile)) { setState('missing'); return; }
+    setState('checking');
+    devicePinStatus(mobile).then((status) => {
+      if (!disposed) setState(status?.enabled === true ? 'active' : status?.state || 'missing');
+    }).catch(() => { if (!disposed) setState('unknown'); });
+    return () => { disposed = true; };
+  }, [mobile]);
   if (!readSessionTokens().access) return null;
   const reset = () => { setOpen(false); setCurrent(''); setValue(''); setConfirm(''); setError(''); };
   const save = async (event, remove = false) => {
@@ -29,18 +40,19 @@ export default function PinSettings({ mobile }) {
         await configureDevicePin(mobile, pin, current);
         await setPin(pin);
       }
-      setEnabled(!remove); reset(); setNotice(remove ? 'PIN غیرفعال شد.' : 'PIN ذخیره شد.');
-    } catch (err) { setError(err.message || 'ذخیره PIN ناموفق بود.'); }
+      setState(remove ? 'missing' : 'active'); reset(); setNotice(remove ? 'PIN غیرفعال شد.' : 'PIN ذخیره شد.');
+    } catch (err) { setState('unknown'); setError(err.message || 'ذخیره PIN ناموفق بود.'); }
     finally { pending.current = false; setBusy(false); }
   };
   const field = (id, label, value, change) => <label htmlFor={id}>{label}<input id={id} className="pin-input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={value} onChange={(event) => change(normalizePin(event.target.value).replace(/\D/g, '').slice(0, 4))} disabled={busy} /></label>;
   return <section className="panel pin-settings" aria-labelledby="pin-settings-title">
     <h3 id="pin-settings-title">تنظیمات PIN</h3>
     <p className="muted">ورود با شماره موبایل و PIN روی همین دستگاه، حتی پس از خروج از حساب.</p>
-    {hasPin() && !rememberedPinDevice(mobile) && <p className="auth-message">برای فعال‌شدن ورود با PIN پس از خروج، PIN را یک‌بار ذخیره کنید.</p>}
-    <p>وضعیت: {enabled ? 'فعال' : 'غیرفعال'}</p>
-    {!open ? <button className="secondary-btn" type="button" onClick={() => { setOpen(true); setNotice(''); }}>{enabled ? 'تغییر یا غیرفعال‌کردن PIN' : 'تنظیم PIN'}</button> : <form onSubmit={save}>
-      {enabled && field('current-pin', 'PIN فعلی', current, setCurrent)}
+    {legacy && <p className="auth-message">PIN قبلی فقط قفل برنامه است و هنوز برای ورود ثبت نشده. آن را دوباره ذخیره کنید یا ریست PIN را بزنید.</p>}
+    <p role="status">وضعیت ورود با PIN: {state === 'checking' ? 'در حال بررسی...' : enabled ? 'ثبت‌شده و فعال' : state === 'locked' ? 'قفل‌شده؛ نیاز به ریست' : state === 'expired' ? 'منقضی؛ نیاز به ریست' : state === 'unknown' ? 'قابل تأیید نیست؛ دوباره ذخیره کنید' : 'ثبت نشده'}</p>
+    {onReset && <button className="ghost-btn" type="button" disabled={busy} onClick={onReset}>ریست PIN با پیامک</button>}
+    {!open ? <button className="secondary-btn" type="button" disabled={state === 'checking'} onClick={() => { setOpen(true); setNotice(''); }}>{enabled || hasPin() ? 'تغییر یا غیرفعال‌کردن PIN' : 'تنظیم PIN'}</button> : <form onSubmit={save}>
+      {(enabled || hasPin()) && field('current-pin', 'PIN فعلی', current, setCurrent)}
       {field('new-pin', 'PIN جدید چهاررقمی', pin, setValue)}
       {field('confirm-pin', 'تکرار PIN جدید', confirm, setConfirm)}
       {error && <p className="form-error" role="alert">{error}</p>}

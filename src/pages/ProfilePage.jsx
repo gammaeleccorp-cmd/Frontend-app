@@ -20,7 +20,7 @@ export function connectionMessage(result) {
   return "سرویس گاما در حال حاضر در دسترس نیست. کمی بعد دوباره تلاش کنید.";
 }
 
-export default function ProfilePage({ hasRegisteredDevice = false, showRegisteredDialog = false, onRegisteredDialogShown, vehicle, onUpdateVehicle, onRegisterVehicle, onAddDevice, user, onTestBackend, onBack, onLogout, onUpdate, defaultView = VIEWS.CLOSED }) {
+export default function ProfilePage({ onResetPin, hasRegisteredDevice = false, showRegisteredDialog = false, onRegisteredDialogShown, vehicle, onUpdateVehicle, onRegisterVehicle, onAddDevice, user, onTestBackend, onBack, onLogout, onUpdate, defaultView = VIEWS.CLOSED }) {
   const [view, setView] = useState(defaultView);
   const [form, setForm] = useState(() => formFromUser(user));
   const [saving, setSaving] = useState(false);
@@ -174,7 +174,7 @@ export default function ProfilePage({ hasRegisteredDevice = false, showRegistere
       </form>
     </dialog>}
 
-    <PinSettings mobile={user?.mobile} />
+    <PinSettings mobile={user?.mobile} onReset={onResetPin} />
 
     <section className="panel backend-test-card">
       <div className="mini-heading"><Wifi size={20} aria-hidden="true" /><strong>بررسی اتصال</strong></div>
