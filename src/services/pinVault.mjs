@@ -1,5 +1,11 @@
-// PIN protects this browser's saved session; OTP remains the account login method.
-const KEY = 'gamma_pin_v1';
+// Retire device secrets and the four-digit vault. Neither authenticates an account PIN.
+if (globalThis.localStorage?.removeItem) {
+  localStorage.removeItem('gamma_pin_v1');
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('gamma_pin_device_')) localStorage.removeItem(key);
+  }
+}
+const KEY = 'gamma_pin_v2';
 const ACCESS = 'gamma_access_token';
 const REFRESH = 'gamma_refresh_token';
 let unlockedTokens = null;
@@ -60,14 +66,15 @@ export function clearSessionTokens() {
   erasePlaintext();
   notify();
 }
-export async function setPin(value) {
+export async function setPin(value, incomingTokens) {
   const started = generation;
   const pin = normalizePin(value);
-  if (!/^\d{4}$/.test(pin)) throw new Error('PIN باید دقیقاً چهار رقم باشد.');
-  const tokens = readSessionTokens();
+  if (!/^\d{6}$/.test(pin)) throw new Error('PIN باید دقیقاً شش رقم باشد.');
+  const before = readSessionTokens();
+  const tokens = incomingTokens || before;
   if (!tokens.access || isPinLocked()) throw new Error('دوباره با کد پیامکی وارد شوید.');
   const previous = localStorage.getItem(KEY);
-  const access = tokens.access;
+  const access = before.access;
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await derive(pin, salt);
   const encrypted = await seal(tokens, key, salt);
@@ -86,7 +93,7 @@ export async function unlockPin(value) {
   try { record = JSON.parse(raw); } catch { throw new Error('اطلاعات قفل معتبر نیست؛ با کد پیامکی وارد شوید.'); }
   if (record.failures >= 5) throw new Error('برای ادامه با کد پیامکی وارد شوید.');
   const pin = normalizePin(value);
-  if (!/^\d{4}$/.test(pin)) throw new Error('PIN چهاررقمی را وارد کنید.');
+  if (!/^\d{6}$/.test(pin)) throw new Error('PIN شش‌رقمی را وارد کنید.');
   const key = await derive(pin, decode(record.salt));
   let tokens;
   try {

@@ -3,59 +3,59 @@ const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     page.setDefaultTimeout(15000);
-    let device = null;
+    let account = null;
     let loginRequests = 0;
     let recovered = false;
-    await page.route('https://api.gamma-tech.ir/**', async route => {
+    const handleApi = async route => {
       const path = new URL(route.request().url()).pathname;
       const method = route.request().method();
       const body = method === 'POST' || method === 'PUT' || method === 'DELETE' ? route.request().postDataJSON() : {};
       let value = [];
       let status = 200;
-      if (path.endsWith('/pin/device/')) {
+      if (path.endsWith('/pin/account/')) {
         if (method === 'PUT') {
-          device = { pin: body.pin, device_id: 'cd4d9361-3f9f-4203-8f2d-c883c2ad2539', device_secret: 'x'.repeat(43) };
-          value = { device_id: device.device_id, device_secret: device.device_secret };
-        } else if (method === 'POST') {
-          value = { enabled: Boolean(device && body.device_id === device.device_id && body.device_secret === device.device_secret), state: device ? 'active' : 'missing', mobile: '09120000000' };
-        } else { device = null; status = 204; }
+          if (account) assert.equal(body.current_pin, account.pin);
+          account = { pin: body.pin };
+          value = { enabled: true };
+        } else if (method === 'GET') {
+          value = { enabled: Boolean(account), state: account ? 'active' : 'missing', mobile: '09120000000', can_enroll: true };
+        } else { account = null; status = 204; }
       } else if (path.endsWith('/pin/login/')) {
         loginRequests++;
         assert.equal(body.mobile, '09120000000');
-        if (!device || body.pin !== device.pin || body.device_secret !== device.device_secret) { status = 401; value = { detail: 'شماره یا PIN معتبر نیست.' }; }
+        assert.deepEqual(Object.keys(body).sort(), ['mobile', 'pin']);
+        if (!account || body.pin !== account.pin) { status = 401; value = { detail: 'شماره یا PIN معتبر نیست.' }; }
         else value = { access: 'pin-access', refresh: 'pin-refresh' };
       } else if (path.endsWith('/verify/')) {
         assert.equal(body.reset_pin, recovered ? undefined : true);
         assert.equal(body.code, '12345');
-        if (body.reset_pin) { recovered = true; device = null; }
+        if (body.reset_pin) { recovered = true; account = null; }
         value = { access: 'otp-access', refresh: 'otp-refresh' };
       } else if (path.endsWith('/request/')) { status = 201; value = { detail: 'OTP sent' }; }
       else if (path.endsWith('/logout/')) { status = 200; value = { detail: 'Logged out' }; }
       else if (path.endsWith('/me/')) value = { first_name: 'پوریا', last_name: 'آزمایش', mobile: '09120000000', preferred_product: 'NEGAHBAN' };
       await route.fulfill({ status, contentType: 'application/json', ...(status === 204 ? {} : { body: JSON.stringify(value) }) });
-    });
+    };
+    await page.route('https://api.gamma-tech.ir/**', handleApi);
     const base = process.env.E2E_BASE || 'http://127.0.0.1:5178';
     await page.goto(base);
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem('gamma_access_token', 'e2e-access'); localStorage.setItem('gamma_refresh_token', 'e2e-refresh'); });
     await page.goto(`${base}/profile`);
     await page.getByRole('button', { name: 'تنظیم PIN', exact: true }).click();
-    await page.locator('#new-pin').fill('۰۱۲۳'); await page.locator('#confirm-pin').fill('0123');
+    await page.locator('#new-pin').fill('۰۱۲۳۰۱'); await page.locator('#confirm-pin').fill('012301');
     await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
     await page.getByRole('status').filter({ hasText: 'ثبت‌شده و فعال' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('gamma_access_token')), null);
-    // Reproduce the old local-only PIN state without a remembered-device record.
-    await page.evaluate(() => localStorage.removeItem('gamma_pin_device_09120000000'));
-    await page.reload();
-    await page.locator('#unlock-pin').fill('0123');
-    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'وضعیت ورود با PIN: ثبت نشده' }).waitFor();
-    await page.getByText('PIN قبلی فقط قفل برنامه است و هنوز برای ورود ثبت نشده.', { exact: false }).waitFor();
+    await page.close();
+    page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+    page.setDefaultTimeout(15000);
+    await page.route('https://api.gamma-tech.ir/**', handleApi);
     await page.goto(`${base}/login/pin`);
     await page.locator('#pin-mobile').fill('09120000000');
-    await page.locator('#login-pin').fill('0123');
+    await page.locator('#login-pin').fill('012301');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.waitForURL('**/home');
     await page.getByRole('button', { name: 'پروفایل', exact: true }).click();
@@ -63,26 +63,26 @@ const assert = require('node:assert/strict');
 
     await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
     await page.waitForURL('**/login');
-    assert.ok(await page.evaluate(() => localStorage.getItem('gamma_pin_device_09120000000')));
+    assert.equal(await page.evaluate(() => localStorage.getItem('gamma_pin_device_09120000000')), null);
     assert.equal(await page.locator('.field-hint[role=status]').count(), 0);
     await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
     await page.waitForURL('**/login/pin');
     await page.getByRole('heading', { name: 'ورود با PIN', exact: true }).waitFor();
     await page.getByLabel('شماره موبایل', { exact: true }).fill('۰۹۱۲۰۰۰۰۰۰۰');
-    await page.getByLabel('PIN چهاررقمی', { exact: true }).fill('9999');
+    await page.getByLabel('PIN شش‌رقمی', { exact: true }).fill('999999');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.getByRole('alert').waitFor();
-    await page.locator('#login-pin').fill('۰۱۲۳');
+    await page.locator('#login-pin').fill('۰۱۲۳۰۱');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.waitForURL('**/home');
     assert.equal(loginRequests, 3);
     await page.getByRole('button', { name: 'پروفایل', exact: true }).click();
     await page.getByRole('button', { name: 'تغییر یا غیرفعال‌کردن PIN' }).click();
-    await page.locator('#current-pin').fill('0123'); await page.locator('#new-pin').fill('5678'); await page.locator('#confirm-pin').fill('5678');
+    await page.locator('#current-pin').fill('012301'); await page.locator('#new-pin').fill('567856'); await page.locator('#confirm-pin').fill('567856');
     await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
     await page.reload();
-    await page.locator('#unlock-pin').fill('5678');
+    await page.locator('#unlock-pin').fill('567856');
     await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
     await page.getByRole('button', { name: 'ریست PIN با پیامک', exact: true }).click();
     await page.waitForURL('**/login/pin');
@@ -107,8 +107,8 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('.auth-login-actions .link-btn').evaluate(el => getComputedStyle(el).fontSize), '15px');
     }
     await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
-    await page.locator('#pin-mobile').fill('09120000000'); await page.locator('#login-pin').fill('0123');
-    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await page.locator('#pin-mobile').fill('09120000000'); await page.locator('#login-pin').fill('012301');
+    await page.getByRole('button', { name: 'تبدیل PIN چهاررقمی به شش‌رقمی', exact: true }).click();
     await page.getByRole('button', { name: 'دریافت کد فعال‌سازی' }).click();
     await page.waitForURL('**/otp');
     const codes = page.locator('.otp');
@@ -119,17 +119,17 @@ const assert = require('node:assert/strict');
     } else await page.locator('input[autocomplete="one-time-code"]').fill('12345');
     await page.getByRole('button', { name: 'ورود به داشبورد', exact: true }).click();
     await page.waitForURL('**/profile');
-    await page.locator('#new-pin').fill('4321');
-    await page.locator('#confirm-pin').fill('4321');
+    await page.locator('#new-pin').fill('432143');
+    await page.locator('#confirm-pin').fill('432143');
     await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
-    assert.equal(device.pin, '4321');
+    assert.equal(account.pin, '432143');
     await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
     await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
     await page.locator('#pin-mobile').fill('09120000000');
-    await page.locator('#login-pin').fill('4321');
+    await page.locator('#login-pin').fill('432143');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.waitForURL('**/home');
-    console.log('PIN separate number/PIN page, server login after logout, change, reload, OTP recovery, new device guidance and responsive layout passed');
+    console.log('PIN separate number/PIN page, server login after logout, change, reload, OTP recovery, fresh browser login and responsive layout passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
