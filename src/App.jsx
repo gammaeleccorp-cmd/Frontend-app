@@ -1,3 +1,4 @@
+import { hasPin } from "./services/pinVault.mjs";
 import PinGate from "./components/PinGate";
 import VendorPage from "./pages/VendorPage";
 import DeviceOnboardingPage from "./pages/DeviceOnboardingPage";
@@ -75,6 +76,7 @@ function otpRequestError(error, fallback) {
 function LoginRoute() {
   const navigate = useNavigate(); const [mobile, setMobile] = useState(""); const [rememberMe, setRememberMe] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [intro, setIntro] = useState("playing");
+  const [pinNotice, setPinNotice] = useState("");
   const requestLock = useRef(false);
   if (repo.hasSession()) return <Navigate to="/home" replace />;
   const submit = async () => { setBusy(true); setError(""); try { await repo.requestOtp(mobile); navigate("/otp", { state: { mobile } }); } catch (err) { setError(err?.message || "ارسال کد ناموفق بود."); } finally { setBusy(false); } };
@@ -104,8 +106,17 @@ function LoginRoute() {
       setBusy(false);
     }
   };
+  const loginWithPin = () => {
+    if (hasPin()) navigate("/home");
+    else setPinNotice("نشست دارای PIN روی این مرورگر موجود نیست. با کد پیامکی وارد شوید و PIN را از تنظیمات فعال کنید.");
+  };
+  const forgotPin = () => {
+    repo.logout();
+    setError("");
+    setPinNotice("برای بازیابی دسترسی، شماره موبایل خود را وارد کنید و کد تأیید پیامکی بگیرید. پس از ورود می‌توانید PIN جدید تنظیم کنید.");
+  };
   void submit;
-  return <><LoginPage mobile={mobile} onMobileChange={setMobile} onSubmit={submitWithRemember} rememberMe={rememberMe} onRememberMeChange={setRememberMe} onRegister={() => navigate("/register")} loading={busy} error={error} intro={intro} />{intro !== "done" && <GammaSplash onReveal={() => setIntro("reveal")} onFinish={() => setIntro("done")} />}</>;
+  return <><LoginPage onPinLogin={loginWithPin} onForgotPin={forgotPin} pinNotice={pinNotice} mobile={mobile} onMobileChange={setMobile} onSubmit={submitWithRemember} rememberMe={rememberMe} onRememberMeChange={setRememberMe} onRegister={() => navigate("/register")} loading={busy} error={error} intro={intro} />{intro !== "done" && <GammaSplash onReveal={() => setIntro("reveal")} onFinish={() => setIntro("done")} />}</>;
 }
 
 function RegisterRoute() {
