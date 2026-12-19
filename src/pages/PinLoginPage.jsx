@@ -1,3 +1,4 @@
+import PinInput from '../components/PinInput';
 import { Link } from 'react-router-dom';
 import GammaLogo from '../components/GammaLogo';
 
@@ -10,7 +11,7 @@ export default function PinLoginPage({ setup, mobile, pin, onMobileChange, onPin
     <form className="pin-login-form" onSubmit={onSubmit}>
       <label htmlFor="pin-mobile">شماره موبایل</label>
       <input id="pin-mobile" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="09xxxxxxxxx" maxLength={11} value={mobile} onChange={(e) => onMobileChange(e.target.value)} disabled={loading} required />
-      {!recovery && !setup && <><label htmlFor="login-pin">PIN شش‌رقمی</label><input id="login-pin" type="password" className="pin-input" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(e) => onPinChange(e.target.value)} disabled={loading} required /></>}
+      {!recovery && !setup && <><label htmlFor="login-pin">PIN شش‌رقمی</label><PinInput id="login-pin" value={pin} onChange={onPinChange} disabled={loading} required /></>}
       {error && <p className="form-error auth-message" role="alert">{error}</p>}
       <button className="primary-btn full-btn" disabled={loading || !validMobile || (!recovery && !setup && pin.length !== 6)}>{loading ? 'در حال بررسی...' : recovery ? 'دریافت کد بازیابی' : setup ? 'دریافت کد فعال‌سازی' : 'ورود'}</button>
       {!recovery && !setup && <button type="button" className="link-btn" onClick={() => onRecover()} disabled={loading}>فراموشی PIN</button>}
