@@ -1,6 +1,7 @@
+import PinInput from './PinInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { isPinLocked, lockPin, normalizePin, unlockPin } from '../services/pinVault.mjs';
+import { isPinLocked, lockPin, unlockPin } from '../services/pinVault.mjs';
 import * as repo from '../services/gammaRepository';
 
 export default function PinGate({ children }) {
@@ -40,7 +41,7 @@ export default function PinGate({ children }) {
     <p>PIN شش‌رقمی حساب را وارد کنید.</p>
     <form onSubmit={submit}>
       <label htmlFor="unlock-pin">PIN</label>
-      <input id="unlock-pin" className="pin-input" type="password" inputMode="numeric" autoComplete="off" maxLength={6} pattern="[0-9]{6}" value={pin} onChange={(e) => setPin(normalizePin(e.target.value).replace(/\D/g, '').slice(0, 6))} disabled={busy} autoFocus required />
+      <PinInput id="unlock-pin" value={pin} onChange={setPin} disabled={busy} autoFocus required />
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary-btn" disabled={busy || pin.length !== 6}>{busy ? 'در حال بررسی...' : 'بازکردن قفل'}</button>
       <button type="button" className="ghost-btn" disabled={busy} onClick={recover}>فراموشی PIN / ورود با کد پیامکی</button>

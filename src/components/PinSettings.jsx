@@ -1,6 +1,7 @@
+import PinInput from './PinInput';
 import { configurePin, pinStatus, removePin } from "../api/pinApi";
 import { useEffect, useRef, useState } from 'react';
-import { disablePin, hasPin, normalizePin, readSessionTokens, setPin } from '../services/pinVault.mjs';
+import { disablePin, hasPin, readSessionTokens, setPin } from '../services/pinVault.mjs';
 
 export default function PinSettings({ initialOpen = false, mobile, onReset }) {
   const [state, setState] = useState('checking');
@@ -48,7 +49,7 @@ export default function PinSettings({ initialOpen = false, mobile, onReset }) {
     } catch (err) { setError(err.message || 'ذخیره PIN ناموفق بود.'); }
     finally { pending.current = false; setBusy(false); }
   };
-  const field = (id, label, value, change) => <label htmlFor={id}>{label}<input id={id} className="pin-input" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={value} onChange={(event) => change(normalizePin(event.target.value).replace(/\D/g, '').slice(0, 6))} disabled={busy} /></label>;
+  const field = (id, label, value, change) => <label htmlFor={id}>{label}<PinInput id={id} value={value} onChange={change} disabled={busy} /></label>;
   return <section ref={panel} className="panel pin-settings" aria-labelledby="pin-settings-title">
     <h3 id="pin-settings-title">تنظیمات PIN</h3>
     <p className="muted">شماره حساب <bdi dir="ltr">{mobile}</bdi></p>
