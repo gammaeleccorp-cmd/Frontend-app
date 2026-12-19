@@ -128,7 +128,7 @@ test("Negahban telemetry never produces DTC/ECU data; Rahban keeps ECU", async (
   const originalFetch = globalThis.fetch;
   const originalStorage = globalThis.localStorage;
   let device = { device_code: "NG-0001", product_type: "NEGAHBAN" };
-  globalThis.localStorage = { getItem: () => "test-token" };
+  globalThis.localStorage = { getItem: (key) => key === "gamma_access_token" ? "test-token" : null };
   globalThis.fetch = async (url) => {
     const path = new URL(url).pathname;
     if (path === "/api/v1/vehicles/") return json([]);

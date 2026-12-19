@@ -17,6 +17,7 @@ async function run(file) {
   if (!ready) throw new Error('Preview did not become ready');
   const suites = [
     'tests/mobile-flow.cjs',
+    'tests/pin.e2e.cjs',
     'tests/vendor-panel.e2e.cjs',
     'tests/otp-timeout.e2e.cjs',
     'tests/otp-login-resend.e2e.cjs',

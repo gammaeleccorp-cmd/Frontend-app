@@ -1,3 +1,4 @@
+import { readSessionTokens } from "../services/pinVault.mjs";
 import { apiRequest, clearTokens, setTokens } from "./client";
 import { endpoints } from "../config/endpoints";
 
@@ -27,7 +28,7 @@ export async function verifyOtp(mobile, code) {
     payload?.tokens?.refresh;
 
   if (access) {
-    setTokens({ access, refresh });
+    await setTokens({ access, refresh });
   }
 
   return payload;
@@ -46,5 +47,5 @@ export function logout() {
 }
 
 export function getAccessToken() {
-  return localStorage.getItem("gamma_access_token");
+  return readSessionTokens().access;
 }

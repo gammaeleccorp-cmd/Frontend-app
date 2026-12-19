@@ -14,7 +14,7 @@ test("bootstrap maps ACC, crash telemetry and the in-app notification feed", asy
   const repo = await vite.ssrLoadModule("/src/services/gammaRepository.js");
   const originalFetch = globalThis.fetch;
   const originalStorage = globalThis.localStorage;
-  globalThis.localStorage = { getItem: () => "test-token" };
+  globalThis.localStorage = { getItem: (key) => key === "gamma_access_token" ? "test-token" : null };
   globalThis.fetch = async (url) => {
     const path = new URL(url).pathname;
     if (path === "/api/v1/vehicles/") return json([]);
