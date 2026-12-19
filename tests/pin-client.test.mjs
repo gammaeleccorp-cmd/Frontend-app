@@ -12,7 +12,7 @@ test('API refresh persists rotated tokens in PIN vault and lock blocks requests 
     const client = await server.ssrLoadModule('/src/api/client.js');
     const vault = await server.ssrLoadModule('/src/services/pinVault.mjs');
     await client.setTokens({ access: 'old', refresh: 'refresh-old' });
-    await vault.setPin('1234');
+    await vault.setPin('123412');
     let requests = 0;
     globalThis.fetch = async (url, options) => {
       requests++;
@@ -27,7 +27,7 @@ test('API refresh persists rotated tokens in PIN vault and lock blocks requests 
     await assert.rejects(client.apiRequest('/example'), error => error.status === 423);
     assert.equal(requests, 3);
     assert.equal(vault.hasPin(), true);
-    await vault.unlockPin('1234');
+    await vault.unlockPin('123412');
     assert.deepEqual(vault.readSessionTokens(), { access: 'new', refresh: 'refresh-new' });
     assert.equal(localStorage.getItem('gamma_access_token'), null);
     client.clearTokens();

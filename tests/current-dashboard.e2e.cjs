@@ -36,6 +36,7 @@ const assert = require("node:assert/strict");
       else if (path === "/api/v1/devices/") data = [
         { id: "d1", device_code: "NG-0001", product_type: "NEGAHBAN", status: "ACTIVE", vehicle_id: null }
       ];
+      else if (path.endsWith('/pin/account/')) data = { state: 'missing', enabled: false, can_enroll: true, mobile: '09111111111' };
       else if (path === "/api/v1/auth/otp/me/") data = {
         first_name: "سید محمدحسین عبدالرحمن نامبسیارطولانیبدونفاصلهبرایآزمایشچیدمان", last_name: "کاربر",
         mobile: "09111111111", preferred_product: "NEGAHBAN"

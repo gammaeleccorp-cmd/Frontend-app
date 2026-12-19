@@ -14,6 +14,7 @@ const path = require('path');
     let status=200, data={};
     if(url.pathname.endsWith('/otp/request/')) { status=body.flow==='login'?200:201; data=body.flow==='login'?{registration_required:true}:{detail:'OTP sent successfully.'}; }
     else if(url.pathname.endsWith('/otp/verify/')) { assert.equal(body.code,'00123'); data={access:'isolated-browser-test',refresh:'isolated-refresh'}; }
+    else if (url.pathname.endsWith('/pin/account/')) data = { state: 'missing', enabled: false, can_enroll: true, mobile: '09111111111' };
     else if(url.pathname.endsWith('/otp/me/')) data={first_name:'تست',last_name:'کاربر',mobile:'09111111111',birth_date:'2000-03-20',preferred_product:'LUMINEN'};
     else if(url.pathname.endsWith('/vehicles/')) data=[];
     else if(url.pathname.endsWith('/devices/activate/')) {
