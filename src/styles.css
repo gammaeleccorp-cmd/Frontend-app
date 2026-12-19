@@ -1007,3 +1007,13 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .auth-footer-links { border-top: 1px solid #393939; margin-top: 20px; padding-top: 12px; display: flex; gap: 16px; justify-content: space-around; }
 .pin-login-form label { font-size: 15px; text-align: right; }
 .auth-back-link { margin-top: 20px; }
+
+.pin-settings { display: grid; gap: 12px; }
+.pin-settings :is(h3,p) { margin: 0; line-height: 1.8; }
+.pin-settings .pin-actions { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.pin-settings .pin-actions button { min-width: 0; height: 46px; margin: 0; padding: 0 8px; font-size: 15px; }
+.pin-settings .pin-disable { grid-column: 1 / -1; grid-row: 2; background: transparent; border: 0; border-top: 1px solid #ffffff20; color: #ff9393; cursor: pointer; }
+.pin-settings .pin-disable:disabled { opacity: .65; cursor: default; }
+.pin-login-page .pin-login-form { gap: 10px; }
+.pin-login-page .pin-login-form > :is(label,input,button) { margin: 0; }
+.pin-login-page .pin-login-form > :is(label:not(:first-child),.primary-btn) { margin-top: 8px; }
