@@ -174,7 +174,7 @@ export default function ProfilePage({ hasRegisteredDevice = false, showRegistere
       </form>
     </dialog>}
 
-    <PinSettings />
+    <PinSettings mobile={user?.mobile} />
 
     <section className="panel backend-test-card">
       <div className="mini-heading"><Wifi size={20} aria-hidden="true" /><strong>بررسی اتصال</strong></div>

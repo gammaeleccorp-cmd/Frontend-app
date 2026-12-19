@@ -1,8 +1,9 @@
+import { configureDevicePin, rememberedPinDevice, removeDevicePin } from "../api/pinApi";
 import { useRef, useState } from 'react';
 import { disablePin, hasPin, normalizePin, readSessionTokens, setPin, unlockPin } from '../services/pinVault.mjs';
 
-export default function PinSettings() {
-  const [enabled, setEnabled] = useState(hasPin);
+export default function PinSettings({ mobile }) {
+  const [enabled, setEnabled] = useState(() => hasPin() || Boolean(rememberedPinDevice(mobile)));
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [pin, setValue] = useState('');
@@ -20,8 +21,14 @@ export default function PinSettings() {
     if (!remove && (!/^\d{4}$/.test(pin) || pin !== confirm)) { setError('PIN چهاررقمی و تکرار آن باید یکسان باشند.'); return; }
     pending.current = true; setBusy(true);
     try {
-      if (enabled) await unlockPin(current);
-      if (remove) disablePin(); else await setPin(pin);
+      if (hasPin()) await unlockPin(current);
+      if (remove) {
+        await removeDevicePin(mobile);
+        if (hasPin()) disablePin();
+      } else {
+        await configureDevicePin(mobile, pin, current);
+        await setPin(pin);
+      }
       setEnabled(!remove); reset(); setNotice(remove ? 'PIN غیرفعال شد.' : 'PIN ذخیره شد.');
     } catch (err) { setError(err.message || 'ذخیره PIN ناموفق بود.'); }
     finally { pending.current = false; setBusy(false); }
@@ -29,7 +36,8 @@ export default function PinSettings() {
   const field = (id, label, value, change) => <label htmlFor={id}>{label}<input id={id} className="pin-input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={value} onChange={(event) => change(normalizePin(event.target.value).replace(/\D/g, '').slice(0, 4))} disabled={busy} /></label>;
   return <section className="panel pin-settings" aria-labelledby="pin-settings-title">
     <h3 id="pin-settings-title">تنظیمات PIN</h3>
-    <p className="muted">قفل اختیاری برنامه روی همین دستگاه. ورود به حساب در دستگاه جدید با کد پیامکی انجام می‌شود.</p>
+    <p className="muted">ورود با شماره موبایل و PIN روی همین دستگاه، حتی پس از خروج از حساب.</p>
+    {hasPin() && !rememberedPinDevice(mobile) && <p className="auth-message">برای فعال‌شدن ورود با PIN پس از خروج، PIN را یک‌بار ذخیره کنید.</p>}
     <p>وضعیت: {enabled ? 'فعال' : 'غیرفعال'}</p>
     {!open ? <button className="secondary-btn" type="button" onClick={() => { setOpen(true); setNotice(''); }}>{enabled ? 'تغییر یا غیرفعال‌کردن PIN' : 'تنظیم PIN'}</button> : <form onSubmit={save}>
       {enabled && field('current-pin', 'PIN فعلی', current, setCurrent)}

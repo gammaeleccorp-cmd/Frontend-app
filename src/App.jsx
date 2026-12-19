@@ -1,4 +1,5 @@
-import { hasPin } from "./services/pinVault.mjs";
+import { forgetPinDevice, loginWithDevicePin } from "./api/pinApi";
+import PinLoginPage from "./pages/PinLoginPage";
 import PinGate from "./components/PinGate";
 import VendorPage from "./pages/VendorPage";
 import DeviceOnboardingPage from "./pages/DeviceOnboardingPage";
@@ -47,7 +48,7 @@ class RouteErrorBoundary extends Component {
 }
 
 export default function App() {
-  return <BrowserRouter><Routes><Route path="/vendor" element={<VendorPage />} /><Route path="/login" element={<LoginRoute />} /><Route path="/register" element={<RegisterRoute />} /><Route path="/otp" element={<OtpRoute />} /><Route element={<PinGate><ProtectedLayout /></PinGate>}><Route path="/home" element={<HomeRoute />} /><Route path="/add-device" element={<AddDeviceRoute />} /><Route path="/vehicle" element={<VehicleRoute />} /><Route path="/profile" element={<ProfileRoute />} /><Route path="/diagnostics" element={<DiagnosticsRoute />} /><Route path="/diagnostics/:code" element={<DtcRoute />} /><Route path="/ecu-live" element={<EcuRoute />} /><Route path="/connection" element={<ConnectionRoute />} /><Route path="/ota" element={<OtaRoute />} /><Route path="/routes" element={<RoutesRoute />} /><Route path="/imu-events" element={<MpuRoute />} /></Route><Route path="*" element={<Navigate to="/home" replace />} /></Routes></BrowserRouter>;
+  return <BrowserRouter><Routes><Route path="/vendor" element={<VendorPage />} /><Route path="/login" element={<LoginRoute />} /><Route path="/login/pin" element={<PinLoginRoute />} /><Route path="/register" element={<RegisterRoute />} /><Route path="/otp" element={<OtpRoute />} /><Route element={<PinGate><ProtectedLayout /></PinGate>}><Route path="/home" element={<HomeRoute />} /><Route path="/add-device" element={<AddDeviceRoute />} /><Route path="/vehicle" element={<VehicleRoute />} /><Route path="/profile" element={<ProfileRoute />} /><Route path="/diagnostics" element={<DiagnosticsRoute />} /><Route path="/diagnostics/:code" element={<DtcRoute />} /><Route path="/ecu-live" element={<EcuRoute />} /><Route path="/connection" element={<ConnectionRoute />} /><Route path="/ota" element={<OtaRoute />} /><Route path="/routes" element={<RoutesRoute />} /><Route path="/imu-events" element={<MpuRoute />} /></Route><Route path="*" element={<Navigate to="/home" replace />} /></Routes></BrowserRouter>;
 }
 
 const OTP_DELIVERY_UNKNOWN_NOTICE =
@@ -76,7 +77,7 @@ function otpRequestError(error, fallback) {
 function LoginRoute() {
   const navigate = useNavigate(); const [mobile, setMobile] = useState(""); const [rememberMe, setRememberMe] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [intro, setIntro] = useState("playing");
-  const [pinNotice, setPinNotice] = useState("");
+
   const requestLock = useRef(false);
   if (repo.hasSession()) return <Navigate to="/home" replace />;
   const submit = async () => { setBusy(true); setError(""); try { await repo.requestOtp(mobile); navigate("/otp", { state: { mobile } }); } catch (err) { setError(err?.message || "ارسال کد ناموفق بود."); } finally { setBusy(false); } };
@@ -106,17 +107,40 @@ function LoginRoute() {
       setBusy(false);
     }
   };
-  const loginWithPin = () => {
-    if (hasPin()) navigate("/home");
-    else setPinNotice("نشست دارای PIN روی این مرورگر موجود نیست. با کد پیامکی وارد شوید و PIN را از تنظیمات فعال کنید.");
-  };
-  const forgotPin = () => {
-    repo.logout();
-    setError("");
-    setPinNotice("برای بازیابی دسترسی، شماره موبایل خود را وارد کنید و کد تأیید پیامکی بگیرید. پس از ورود می‌توانید PIN جدید تنظیم کنید.");
-  };
+  const loginWithPin = () => navigate("/login/pin");
+  const forgotPin = () => navigate("/login/pin", { state: { recovery: true } });
   void submit;
-  return <><LoginPage onPinLogin={loginWithPin} onForgotPin={forgotPin} pinNotice={pinNotice} mobile={mobile} onMobileChange={setMobile} onSubmit={submitWithRemember} rememberMe={rememberMe} onRememberMeChange={setRememberMe} onRegister={() => navigate("/register")} loading={busy} error={error} intro={intro} />{intro !== "done" && <GammaSplash onReveal={() => setIntro("reveal")} onFinish={() => setIntro("done")} />}</>;
+  return <><LoginPage onPinLogin={loginWithPin} onForgotPin={forgotPin} mobile={mobile} onMobileChange={(value) => setMobile(normalizeDigits(value).replace(/\D/g, "").slice(0, 11))} onSubmit={submitWithRemember} rememberMe={rememberMe} onRememberMeChange={setRememberMe} onRegister={() => navigate("/register")} loading={busy} error={error} intro={intro} />{intro !== "done" && <GammaSplash onReveal={() => setIntro("reveal")} onFinish={() => setIntro("done")} />}</>;
+}
+
+function PinLoginRoute() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const recovery = Boolean(location.state?.recovery);
+  const [mobile, setMobile] = useState(location.state?.mobile || "");
+  const [pin, setPinValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (pending.current) return;
+    if (!/^09\d{9}$/.test(mobile) || (!recovery && !/^\d{4}$/.test(pin))) return;
+    pending.current = true; setBusy(true); setError("");
+    try {
+      if (recovery) {
+        repo.logout();
+        const result = await repo.requestLoginOtp(mobile);
+        if (result?.registration_required) throw new Error("برای این شماره ابتدا ثبت‌نام کنید.");
+        navigate("/otp", { state: { flow: "login", mobile, resetPin: true, deliveryNotice: otpDeliveryNotice(result) } });
+      } else {
+        await loginWithDevicePin(mobile, pin);
+        navigate("/home", { replace: true });
+      }
+    } catch (err) { setError(err?.message || "ورود ناموفق بود. دوباره تلاش کنید."); }
+    finally { pending.current = false; setBusy(false); }
+  };
+  return <PinLoginPage mobile={mobile} pin={pin} onMobileChange={(value) => setMobile(normalizeDigits(value).replace(/\D/g, "").slice(0, 11))} onPinChange={(value) => setPinValue(normalizeDigits(value).replace(/\D/g, "").slice(0, 4))} recovery={recovery} onSubmit={submit} onRecover={() => { setError(""); setPinValue(""); navigate("/login/pin", { state: { recovery: true, mobile } }); }} loading={busy} error={error} />;
 }
 
 function RegisterRoute() {
@@ -199,7 +223,7 @@ function OtpRoute() {
     if (requestLock.current) return;
     requestLock.current = true;
     setBusy(true); setError("");
-    try { await repo.verifyOtp({ mobile, code, flow, registration, rememberMe }); navigate("/home", { replace: true }); }
+    try { await repo.verifyOtp({ mobile, code, flow, registration, rememberMe, resetPin: Boolean(location.state?.resetPin) }); if (location.state?.resetPin) forgetPinDevice(mobile); navigate(location.state?.resetPin ? "/profile" : "/home", { replace: true }); }
     catch (err) { setError(err?.message || "تأیید کد ناموفق بود."); }
     finally { requestLock.current = false; setBusy(false); }
   };
@@ -220,7 +244,7 @@ function OtpRoute() {
     }
     finally { requestLock.current = false; setBusy(false); }
   };
-  return <OtpPage mobile={mobile} flow={flow} code={code} onCodeChange={setCode} onVerify={verify} onBack={() => navigate(flow === "registration" ? "/register" : "/login", { state: { registration, mobile } })} onResend={resend} notice={notice} loading={busy} error={error} />;
+  return <OtpPage mobile={mobile} flow={flow} code={code} onCodeChange={setCode} onVerify={verify} onBack={() => navigate(location.state?.resetPin ? "/login/pin" : flow === "registration" ? "/register" : "/login", { state: { registration, mobile, recovery: Boolean(location.state?.resetPin) } })} onResend={resend} notice={notice} loading={busy} error={error} />;
 }
 
 function ProtectedLayout() {
