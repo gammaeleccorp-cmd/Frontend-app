@@ -395,7 +395,7 @@ export function registerUser(registration) {
   return user;
 }
 
-export async function verifyOtp({ mobile, code, flow = "login", registration, rememberMe = false }) {
+export async function verifyOtp({ mobile, code, flow = "login", registration, rememberMe = false, resetPin = false }) {
   if (runtime.useMockApi) {
     await sleep(350);
     assertOtp(code);
@@ -407,7 +407,7 @@ export async function verifyOtp({ mobile, code, flow = "login", registration, re
     writeMockSession({ access: "mock-access-token", user, vehicles: vehicles || [], devices: sessionDevices, activeProduct: sessionDevices[0]?.product_type }, rememberMe);
     return { ok: true };
   }
-  return authApi.verifyOtp(mobile, code);
+  return authApi.verifyOtp(mobile, code, resetPin);
 }
 
 export function hasSession() {

@@ -998,3 +998,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .pin-lock form, .pin-settings form { display: grid; gap: 16px; }
 .pin-settings label { display: grid; gap: 8px; }
 .pin-input { display: block; width: 100%; min-height: 48px; text-align: center; direction: ltr; font-size: 24px; letter-spacing: 12px; }
+
+.auth-description, .auth-message { font-size: 15px; line-height: 1.9; overflow-wrap: anywhere; }
+.auth-description { color: #c5c5c5; margin: 12px 0 24px; }
+.auth-login-actions, .pin-login-form { display: grid; gap: 14px; }
+.auth-login-actions { margin-top: 20px; }
+.auth-login-actions .link-btn, .auth-footer-links .link-btn, .pin-login-form .link-btn, .auth-back-link { font-size: 15px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.auth-footer-links { border-top: 1px solid #393939; margin-top: 20px; padding-top: 12px; display: flex; gap: 16px; justify-content: space-around; }
+.pin-login-form label { font-size: 15px; text-align: right; }
+.auth-back-link { margin-top: 20px; }

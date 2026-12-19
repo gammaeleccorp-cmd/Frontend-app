@@ -34,7 +34,7 @@ export default function PinGate({ children }) {
     catch (err) { setError(err.message || 'بازکردن قفل ناموفق بود.'); setPin(''); }
     finally { pending.current = false; setBusy(false); }
   };
-  const recover = () => { repo.logout(); navigate('/login', { replace: true }); };
+  const recover = () => { repo.logout(); navigate('/login/pin', { replace: true, state: { recovery: true } }); };
   return <main className="app-shell" dir="rtl"><section className="panel pin-lock">
     <h1>بازکردن قفل گاما</h1>
     <p>PIN چهاررقمی این دستگاه را وارد کنید.</p>

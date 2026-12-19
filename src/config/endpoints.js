@@ -6,6 +6,8 @@ export const endpoints = {
     ready: "/api/v1/health/ready/",
   },
   auth: {
+    pinDevice: "/api/v1/auth/otp/pin/device/",
+    pinLogin: "/api/v1/auth/otp/pin/login/",
     requestOtp: "/api/v1/auth/otp/request/",
     verifyOtp: "/api/v1/auth/otp/verify/",
     refresh: "/api/v1/auth/otp/refresh/",

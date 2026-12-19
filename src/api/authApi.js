@@ -10,11 +10,11 @@ export async function requestOtp(mobile, registration, flow) {
   });
 }
 
-export async function verifyOtp(mobile, code) {
+export async function verifyOtp(mobile, code, resetPin = false) {
   const payload = await apiRequest(endpoints.auth.verifyOtp, {
     method: "POST",
     auth: false,
-    body: { mobile, code },
+    body: { mobile, code, ...(resetPin ? { reset_pin: true } : {}) },
   });
 
   const access =
@@ -43,6 +43,8 @@ export async function updateMe(changes) {
 }
 
 export function logout() {
+  const refresh = readSessionTokens().refresh;
+  if (refresh) apiRequest('/api/v1/auth/otp/logout/', { method: 'POST', auth: false, body: { refresh } }).catch(() => {});
   clearTokens();
 }
 
