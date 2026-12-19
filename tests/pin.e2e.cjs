@@ -18,6 +18,8 @@ const assert = require('node:assert/strict');
         if (method === 'PUT') {
           device = { pin: body.pin, device_id: 'cd4d9361-3f9f-4203-8f2d-c883c2ad2539', device_secret: 'x'.repeat(43) };
           value = { device_id: device.device_id, device_secret: device.device_secret };
+        } else if (method === 'POST') {
+          value = { enabled: Boolean(device && body.device_id === device.device_id && body.device_secret === device.device_secret), state: device ? 'active' : 'missing', mobile: '09120000000' };
         } else { device = null; status = 204; }
       } else if (path.endsWith('/pin/login/')) {
         loginRequests++;
@@ -42,7 +44,23 @@ const assert = require('node:assert/strict');
     await page.locator('#new-pin').fill('۰۱۲۳'); await page.locator('#confirm-pin').fill('0123');
     await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'ثبت‌شده و فعال' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('gamma_access_token')), null);
+    // Reproduce the old local-only PIN state without a remembered-device record.
+    await page.evaluate(() => localStorage.removeItem('gamma_pin_device_09120000000'));
+    await page.reload();
+    await page.locator('#unlock-pin').fill('0123');
+    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'وضعیت ورود با PIN: ثبت نشده' }).waitFor();
+    await page.getByText('PIN قبلی فقط قفل برنامه است و هنوز برای ورود ثبت نشده.', { exact: false }).waitFor();
+    await page.goto(`${base}/login/pin`);
+    await page.locator('#pin-mobile').fill('09120000000');
+    await page.locator('#login-pin').fill('0123');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await page.waitForURL('**/home');
+    await page.getByRole('button', { name: 'پروفایل', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'ثبت‌شده و فعال' }).waitFor();
+
     await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
     await page.waitForURL('**/login');
     assert.ok(await page.evaluate(() => localStorage.getItem('gamma_pin_device_09120000000')));
@@ -57,7 +75,7 @@ const assert = require('node:assert/strict');
     await page.locator('#login-pin').fill('۰۱۲۳');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await page.waitForURL('**/home');
-    assert.equal(loginRequests, 2);
+    assert.equal(loginRequests, 3);
     await page.getByRole('button', { name: 'پروفایل', exact: true }).click();
     await page.getByRole('button', { name: 'تغییر یا غیرفعال‌کردن PIN' }).click();
     await page.locator('#current-pin').fill('0123'); await page.locator('#new-pin').fill('5678'); await page.locator('#confirm-pin').fill('5678');
@@ -66,10 +84,9 @@ const assert = require('node:assert/strict');
     await page.reload();
     await page.locator('#unlock-pin').fill('5678');
     await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
-    await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
-    await page.getByRole('button', { name: 'ورود با PIN', exact: true }).click();
-    await page.locator('#pin-mobile').fill('09120000000');
-    await page.getByRole('button', { name: 'فراموشی PIN', exact: true }).click();
+    await page.getByRole('button', { name: 'ریست PIN با پیامک', exact: true }).click();
+    await page.waitForURL('**/login/pin');
+    assert.equal(await page.locator('#pin-mobile').inputValue(), '09120000000');
     await page.getByRole('heading', { name: 'بازیابی PIN' }).waitFor();
     await page.getByRole('button', { name: 'دریافت کد بازیابی' }).click();
     await page.waitForURL('**/otp');
