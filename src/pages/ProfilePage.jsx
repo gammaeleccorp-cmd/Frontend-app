@@ -1,3 +1,4 @@
+import PinSettings from "../components/PinSettings";
 import { VehicleDetails } from "./VehiclePage";
 import { ChevronDown, ChevronLeft, PlusCircle, LogOut, Pencil, UserRound, Wifi } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -172,6 +173,8 @@ export default function ProfilePage({ hasRegisteredDevice = false, showRegistere
         <button className="primary-btn">متوجه شدم</button>
       </form>
     </dialog>}
+
+    <PinSettings />
 
     <section className="panel backend-test-card">
       <div className="mini-heading"><Wifi size={20} aria-hidden="true" /><strong>بررسی اتصال</strong></div>

@@ -67,7 +67,7 @@ test("Negahban pages render without a vehicle or fresh telemetry", async () => {
     const originalStorage = globalThis.localStorage;
     const calls = [];
     let vehicles = [];
-    globalThis.localStorage = { getItem: () => "test-token" };
+    globalThis.localStorage = { getItem: (key) => key === "gamma_access_token" ? "test-token" : null };
     globalThis.fetch = async (url) => {
       calls.push(String(url));
       const path = new URL(url).pathname;

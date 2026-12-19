@@ -85,7 +85,7 @@ test("repository: register, edit, relay commands and strict device→vehicle lin
   const calls = [];
   let device = { device_code: "NG-0001", product_type: "NEGAHBAN", vehicle_id: null };
   let commandResponse = () => json({ id: "cmd-1", command_type: "RELAY_ON", status: "SENT", outcome: "waiting" }, 201);
-  globalThis.localStorage = { getItem: () => "test-token" };
+  globalThis.localStorage = { getItem: (key) => key === "gamma_access_token" ? "test-token" : null };
   globalThis.fetch = async (url, init = {}) => {
     const path = new URL(url).pathname;
     const body = init.body ? JSON.parse(init.body) : undefined;

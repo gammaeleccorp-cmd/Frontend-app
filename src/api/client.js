@@ -1,8 +1,7 @@
+import { readSessionTokens, saveSessionTokens, clearSessionTokens, isPinLocked } from "../services/pinVault.mjs";
 import { runtime } from "../config/runtime";
 import { endpoints } from "../config/endpoints";
 
-const ACCESS_KEY = "gamma_access_token";
-const REFRESH_KEY = "gamma_refresh_token";
 const REFRESH_PATH = "/api/v1/auth/otp/refresh/";
 let sessionVersion = 0;
 let refreshTask = null;
@@ -17,23 +16,19 @@ export class ApiError extends Error {
 }
 
 export function getAccessToken() {
-  return localStorage.getItem(ACCESS_KEY);
+  return readSessionTokens().access;
 }
 
-export function setTokens(tokens) {
+export async function setTokens(tokens) {
   clearTokens();
-  storeTokens(tokens);
+  await storeTokens(tokens);
 }
 
-function storeTokens({ access, refresh }) {
-  if (access) localStorage.setItem(ACCESS_KEY, access);
-  if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
-}
+function storeTokens(tokens) { return saveSessionTokens(tokens); }
 
 export function clearTokens() {
   sessionVersion += 1;
-  localStorage.removeItem(ACCESS_KEY);
-  localStorage.removeItem(REFRESH_KEY);
+  clearSessionTokens();
 }
 
 function expireSession(version) {
@@ -43,7 +38,7 @@ function expireSession(version) {
 }
 
 async function refreshAccessToken() {
-  const refresh = localStorage.getItem(REFRESH_KEY);
+  const refresh = readSessionTokens().refresh;
   if (!refresh) return false;
   const version = sessionVersion;
   if (!refreshTask || refreshTask.version !== version) {
@@ -52,13 +47,13 @@ async function refreshAccessToken() {
       method: "POST",
       auth: false,
       body: { refresh },
-    }).then((payload) => {
+    }).then(async (payload) => {
       // A response from the previous login must not restore a logged-out session.
       if (version !== sessionVersion) return false;
       if (typeof payload?.access !== "string" || !payload.access.trim()) {
         throw new ApiError("نشست ورود معتبر نیست. دوباره وارد شوید.", 401);
       }
-      storeTokens({ access: payload.access, refresh: payload.refresh });
+      await storeTokens({ access: payload.access, ...(payload.refresh ? { refresh: payload.refresh } : {}) });
       return true;
     }).finally(() => {
       if (refreshTask === task) refreshTask = null;
@@ -90,6 +85,7 @@ async function request(path, options, canRefresh, version) {
     headers["Content-Type"] = "application/json";
   }
 
+  if (auth && isPinLocked()) throw new ApiError("ابتدا قفل برنامه را باز کنید.", 423);
   const token = getAccessToken();
   if (auth && token) {
     headers.Authorization = `Bearer ${token}`;
@@ -117,6 +113,7 @@ async function request(path, options, canRefresh, version) {
   }
 
   if (auth && response.status === 401) {
+    if (isPinLocked()) throw new ApiError("ابتدا قفل برنامه را باز کنید.", 423);
     if (canRefresh && token && version === sessionVersion) {
       try {
         // Another request may already have replaced this rejected access token.

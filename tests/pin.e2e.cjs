@@ -1,0 +1,66 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let requests = 0;
+    await page.route('https://api.gamma-tech.ir/**', async route => {
+      requests++;
+      const path = new URL(route.request().url()).pathname;
+      const value = path.endsWith('/me/') ? { first_name: 'پوریا', last_name: 'آزمایش', mobile: '09120000000', preferred_product: 'NEGAHBAN' } : [];
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify(value) });
+    });
+    const base = process.env.E2E_BASE || 'http://127.0.0.1:5178';
+    await page.goto(base);
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('gamma_access_token', 'e2e-access'); localStorage.setItem('gamma_refresh_token', 'e2e-refresh'); });
+    await page.goto(`${base}/profile`);
+    await page.getByRole('button', { name: 'تنظیم PIN', exact: true }).click();
+    await page.locator('#new-pin').fill('۱۲۳۴');
+    await page.locator('#confirm-pin').fill('1234');
+    await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('gamma_access_token')), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('gamma_refresh_token')), null);
+    const before = requests;
+    await page.reload();
+    await page.getByRole('heading', { name: 'بازکردن قفل گاما' }).waitFor();
+    assert.equal(requests, before, 'locked app must not bootstrap or poll');
+    await page.locator('#unlock-pin').fill('0000');
+    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'PIN اشتباه است.' }).waitFor();
+    await page.locator('#unlock-pin').fill('1234');
+    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    });
+    await page.getByRole('heading', { name: 'بازکردن قفل گاما' }).waitFor();
+    await page.locator('#unlock-pin').fill('1234');
+    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
+    await page.getByRole('button', { name: 'تغییر یا غیرفعال‌کردن PIN' }).click();
+    await page.locator('#current-pin').fill('1234');
+    await page.locator('#new-pin').fill('5678');
+    await page.locator('#confirm-pin').fill('5678');
+    await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
+    await page.reload();
+    await page.locator('#unlock-pin').fill('5678');
+    await page.getByRole('button', { name: 'بازکردن قفل', exact: true }).click();
+    await page.getByRole('button', { name: 'تغییر یا غیرفعال‌کردن PIN' }).click();
+    await page.locator('#current-pin').fill('5678');
+    await page.getByRole('button', { name: 'غیرفعال‌کردن PIN', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'PIN غیرفعال شد.' }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('gamma_access_token')), 'e2e-access');
+    await page.getByRole('button', { name: 'تنظیم PIN', exact: true }).click();
+    await page.locator('#new-pin').fill('1234'); await page.locator('#confirm-pin').fill('1234');
+    await page.getByRole('button', { name: 'ذخیره PIN', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'PIN ذخیره شد.' }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'فراموشی PIN / ورود با کد پیامکی' }).click();
+    await page.waitForURL('**/login');
+    assert.equal(await page.evaluate(() => localStorage.getItem('gamma_pin_v1')), null);
+    console.log('PIN mobile setup, reload, lock, wrong PIN, change, disable and OTP recovery passed');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -993,3 +993,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .vendor-sessions { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 18px; }
 .vendor-sessions summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
 .vendor-sessions summary + p { margin-top: 12px; }
+
+.pin-lock { width: min(100% - 32px, 420px); margin: 15vh auto; }
+.pin-lock form, .pin-settings form { display: grid; gap: 16px; }
+.pin-settings label { display: grid; gap: 8px; }
+.pin-input { display: block; width: 100%; min-height: 48px; text-align: center; direction: ltr; font-size: 24px; letter-spacing: 12px; }
